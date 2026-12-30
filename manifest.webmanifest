@@ -1,0 +1,14 @@
+{
+  "name": "Daily Tracker",
+  "short_name": "Daily Tracker",
+  "description": "Track daily tasks, progress and streaks on this device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0d1014",
+  "background_color": "#0d1014",
+  "icons": [
+    { "src": "./icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

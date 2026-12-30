@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1014">
+  <title>Daily Tracker</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preload" href="./vendor/dm-sans/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./vendor/chart.js/chart.umd.js" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#today" class="brand"><img src="./mark.svg" width="35" height="35" alt="">Daily Tracker</a>
+      <nav class="primary-nav" aria-label="Main">
+        <a href="#today"><i data-icon="today"></i>Today</a>
+        <a href="#progress"><i data-icon="progress"></i>Progress</a>
+        <a href="#manage"><i data-icon="manage"></i>Manage</a>
+      </nav>
+      <div id="status" role="status">Connecting</div>
+    </div>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to use Daily Tracker.</noscript>
+    <div id="notice" role="alert" hidden>
+      <span></span>
+      <button class="icon-button" aria-label="Dismiss message" id="dismiss"><i data-icon="close"></i></button>
+    </div>
+    <section id="today" hidden>
+      <header class="page-heading">
+        <div>
+          <div class="title-line">
+            <h1 id="day-title">Today</h1>
+            <span id="holiday-badge" hidden><i data-icon="flag"></i>Bank holiday</span>
+          </div>
+          <div class="date-nav">
+            <label class="date-label">
+              <span id="day-label"></span><i data-icon="down"></i>
+              <input type="date" id="day-picker" aria-label="Choose a date" max="9999-12-31" min="0001-01-01">
+            </label>
+            <button class="icon-button" id="prev-day" title="Previous day" aria-label="Previous day"><i data-icon="left"></i></button>
+            <button class="icon-button" id="next-day" title="Next day" aria-label="Next day"><i data-icon="right"></i></button>
+            <button class="text-button" id="back-today" hidden>Today</button>
+          </div>
+        </div>
+        <div class="actions" id="day-actions">
+          <button id="holiday-quick" class="button"><i data-icon="flag"></i><span>Mark as holiday</span></button>
+          <button id="rest-quick" class="button"><i data-icon="moon"></i><span>Mark rest day</span></button>
+          <button id="day-add" class="button primary" data-add><i data-icon="plus"></i>Add task</button>
+        </div>
+      </header>
+      <section class="landscape" aria-label="Daily progress">
+        <div class="ring" id="day-ring">
+          <svg viewBox="0 0 112 112" aria-hidden="true">
+            <circle cx="56" cy="56" r="50"></circle>
+            <circle id="ring-value" cx="56" cy="56" r="50" pathLength="100"></circle>
+          </svg>
+          <span id="percent"></span>
+        </div>
+        <span class="task-icon moon" id="rest-icon" hidden><i data-icon="moon"></i></span>
+        <div class="progress-text" aria-live="polite">
+          <h2 id="day-progress-title">Daily progress</h2>
+          <p id="day-summary"></p>
+        </div>
+      </section>
+      <p id="day-note" class="muted" hidden></p>
+      <div class="section-heading" id="list-heading">
+        <h2><span id="list-title">My tasks</span><span class="count" id="list-count"></span></h2>
+        <button class="text-button" id="add-starters" hidden><i data-icon="plus"></i>Add all four</button>
+        <div class="segments" id="task-filter" aria-label="Filter tasks" role="group">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="pending" aria-pressed="false">To do</button>
+          <button data-filter="done" aria-pressed="false">Done</button>
+        </div>
+      </div>
+      <div id="day-list" class="panel task-list"></div>
+    </section>
+
+    <section id="progress" hidden>
+      <header class="page-heading">
+        <div>
+          <h1>Progress</h1>
+          <p class="subtitle" id="range-label"></p>
+        </div>
+        <select id="period" aria-label="Progress period">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="month">This month</option>
+          <option value="90">Last 90 days</option>
+          <option value="all">All time</option>
+        </select>
+      </header>
+      <div class="metrics" id="metrics"></div>
+      <div class="empty panel" id="progress-empty" hidden>
+        <i data-icon="progress"></i>
+        <h2>No assignments in this period</h2>
+        <p>Charts will appear when your first task is due.</p>
+        <a class="button" href="#today">Go to Today</a>
+      </div>
+      <div id="analytics">
+        <section class="panel chart-panel">
+          <header>
+            <div>
+              <h2>Daily progress</h2>
+              <p>Each task counts equally. Partial progress counts proportionally.</p>
+            </div>
+            <div class="legend"><span class="done-key">Progress</span><span class="left-key">Remaining</span></div>
+          </header>
+          <div class="plot"><canvas id="bar-chart" role="img" aria-label="Assigned tasks and progress by day"></canvas></div>
+        </section>
+        <section class="panel chart-panel">
+          <header>
+            <div>
+              <h2>Task consistency</h2>
+              <p>Running completion rate on assigned days in this period.</p>
+            </div>
+            <select id="graph-task" aria-label="Task to chart"></select>
+          </header>
+          <div class="plot"><canvas id="line-chart" role="img" aria-label="Running consistency by assigned day"></canvas></div>
+        </section>
+        <section class="panel breakdown">
+          <h2>Task breakdown</h2>
+          <p>Only 100% counts as done. Any progress extends a streak across consecutive assigned days. Rest days are skipped.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Task</th><th>Done / Assigned</th><th>Consistency</th><th>Current streak</th><th>Best streak</th></tr></thead>
+              <tbody id="task-stats"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="manage" hidden>
+      <header class="page-heading">
+        <h1>Manage</h1>
+        <button class="button primary" id="manage-add" data-add><i data-icon="plus"></i>Add task</button>
+      </header>
+      <nav class="secondary-nav" aria-label="Manage">
+        <a href="#manage"><i data-icon="tasks"></i>Tasks</a>
+        <a href="#holidays"><i data-icon="flag"></i>Bank holidays</a>
+        <a href="#rest-days"><i data-icon="moon"></i>Rest days</a>
+        <a href="#backups"><i data-icon="data"></i>Data &amp; backups</a>
+      </nav>
+      <section id="manage-tasks">
+        <div class="section-heading"><h2>Active tasks<span class="count" id="active-count"></span></h2></div>
+        <div class="panel task-list" id="active-list"></div>
+        <div id="archive-section" hidden>
+          <div class="section-heading"><h2>Archived tasks<span class="count" id="archive-count"></span></h2></div>
+          <div class="panel task-list" id="archive-list"></div>
+        </div>
+      </section>
+      <section id="calendar" hidden>
+        <div class="holiday-layout">
+          <div class="panel calendar-panel">
+            <header class="month-controls">
+              <button class="icon-button" data-month="-12" aria-label="Previous year"><i data-icon="prev-year"></i></button>
+              <button class="icon-button" data-month="-1" aria-label="Previous month"><i data-icon="left"></i></button>
+              <h2 id="month-label" aria-live="polite"></h2>
+              <button class="icon-button" data-month="1" aria-label="Next month"><i data-icon="right"></i></button>
+              <button class="icon-button" data-month="12" aria-label="Next year"><i data-icon="next-year"></i></button>
+            </header>
+            <div class="weeknames" aria-hidden="true">
+              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+            <div id="calendar-grid" role="group"></div>
+            <footer class="calendar-footer">
+              <div class="legend"><span class="today-key">Today</span><span class="holiday-key" id="calendar-key"></span></div>
+              <button class="text-button" id="current-month">This month</button>
+            </footer>
+          </div>
+          <aside>
+            <h2 id="calendar-title"></h2>
+            <p class="muted" id="calendar-info"></p>
+            <p class="muted">Select a marked date again to remove it.</p>
+            <h3><span id="dates-title"></span><span class="count" id="holiday-count"></span></h3>
+            <div id="upcoming"></div>
+          </aside>
+        </div>
+      </section>
+      <section id="backups" hidden>
+        <div class="panel data-row">
+          <div>
+            <h2>Local data</h2>
+            <p id="storage-detail">Your tasks, check-ins, bank holidays and rest days are stored on this computer. Export a copy to keep elsewhere.</p>
+          </div>
+          <button class="button" id="export"><i data-icon="download"></i>Export data</button>
+        </div>
+        <div class="panel data-row">
+          <div>
+            <h2>Backups</h2>
+            <p id="backup-detail">The latest 30 daily backups are saved automatically in <strong>data &rsaquo; backups</strong> beside the app. Restore from a daily backup or an exported JSON file.</p>
+          </div>
+          <input type="file" accept=".json,application/json" id="backup-file" hidden>
+          <button class="button" id="restore"><i data-icon="restore"></i>Restore backup</button>
+        </div>
+        <div class="panel data-row" id="recovery" hidden>
+          <div>
+            <h2>Recovery copies</h2>
+            <p>This browser keeps the last 30 days with changes and a copy from before the last restore. Clearing site data also removes these copies.</p>
+          </div>
+          <div class="actions" id="recovery-actions">
+            <select id="recovery-copy" aria-label="Recovery copy"></select>
+            <button class="button" id="recover"><i data-icon="restore"></i>Restore copy</button>
+          </div>
+        </div>
+        <div class="panel data-row" id="server-controls">
+          <div>
+            <h2>Local server</h2>
+            <p>Closing a browser tab leaves the tracker running. Quit here to stop it, then double-click Daily Tracker to reopen.</p>
+          </div>
+          <button class="button" id="quit"><i data-icon="power"></i>Quit tracker</button>
+        </div>
+      </section>
+    </section>
+    <section class="panel empty" id="stopped" hidden>
+      <i data-icon="check"></i>
+      <h1>Tracker stopped</h1>
+      <p>Your data is saved. Close this tab and double-click Daily Tracker to reopen.</p>
+    </section>
+  </main>
+
+  <dialog id="task-dialog" aria-labelledby="form-title">
+    <form id="task-form">
+      <header class="modal-heading">
+        <h2 id="form-title">Add task</h2>
+        <button type="button" class="icon-button" data-cancel aria-label="Close"><i data-icon="close"></i></button>
+      </header>
+      <label class="field">Task name
+        <input id="task-name" name="name" type="text" required maxlength="100" placeholder="e.g. Walk for 30 minutes" autocomplete="off" autofocus>
+      </label>
+      <fieldset>
+        <legend>Icon</legend>
+        <div id="icon-choices"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Schedule</legend>
+        <div id="schedules">
+          <label><input type="radio" name="schedule" value="everyday" required checked><span>Every day<small>Mon – Sun</small></span></label>
+          <label><input type="radio" name="schedule" value="weekdays"><span>Weekdays<small>Mon – Fri</small></span></label>
+          <label><input type="radio" name="schedule" value="weekends"><span>Weekends<small>Sat – Sun</small></span></label>
+        </div>
+      </fieldset>
+      <label class="field">Start date
+        <input type="date" name="start" id="task-start" max="9999-12-31" required>
+      </label>
+      <label class="partial-option">
+        <input type="checkbox" id="task-partial" aria-describedby="partial-hint">
+        <span>Allow partial progress</span>
+      </label>
+      <p class="muted" id="partial-hint">Enter 0–100% for this task. Any progress extends its streak.</p>
+      <p class="muted" id="edit-hint" hidden>Schedule and tracking changes apply from today. Past assignments stay the same.</p>
+      <p role="alert" class="dialog-error" hidden></p>
+      <footer class="actions">
+        <button type="button" class="button" data-cancel>Cancel</button>
+        <button type="submit" class="button primary" id="save-task">Add task</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+    <form id="confirm-form">
+      <h2 id="confirm-title"></h2>
+      <p class="muted" id="confirm-detail"></p>
+      <p role="alert" class="dialog-error" hidden></p>
+      <footer class="actions">
+        <button type="button" class="button" data-cancel autofocus>Cancel</button>
+        <button type="submit" class="button primary" id="confirm-action"></button>
+      </footer>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
